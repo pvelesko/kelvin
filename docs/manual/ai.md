@@ -30,6 +30,12 @@ Press `Ctrl+J` (`Cmd+J` on macOS) or click the sparkle button at the right end o
 
 ![The agent bar at the bottom of the canvas with a request typed in, the agent picker at its left, and the mode, Review, at its right.](images/agent-bar.png)
 
+### Read the full conversation
+
+Open the agent menu on the left of the floating bar and choose **Chat sidebar**. You can also use the sidebar icon on the bar or in the History preview. Chat shares the right dock with Checks. Drag the divider to resize it, or double-click the divider to reset its width.
+
+Scroll the conversation to read full prompts and responses. Select text to copy it, expand the tool steps under a request, or click **Latest** to return to the newest response. The input stays at the bottom. **Quick bar** returns to the floating input with the same draft, conversation and agent settings. Opening Checks also returns chat to the floating bar.
+
 ### Choose a model and reasoning effort
 
 Open the agent menu on the left of the bar and select **Codex** or **Claude**. Open the menu again and choose **Model** or **Reasoning effort**. On wider windows, the model button also opens the list directly. Choose **Default** in either list to let the agent decide that setting.

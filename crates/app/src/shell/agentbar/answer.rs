@@ -55,7 +55,10 @@ pub(super) fn history(s: &State, width: f32, room: f32) -> El {
     let header = row()
         .gap(8.0)
         .items_center()
-        .child(text("This project").font(ty::LABEL).color(c.ink_muted))
+        .child(soft(c, "history-chat-open", "Open full chat in the sidebar").gap(6.0).px(6.0).h(24.0)
+            .child(icon(&super::glyph::CHAT, 16.0).color(c.ink_muted))
+            .child(text("Full chat").font(ty::LABEL_STRONG).color(c.ink))
+            .on_press(|s: &mut State| super::chat::set(s, true)))
         .child(spacer())
         .children((failed_last && bar.running.is_none()).then(|| soft(c, "agent-retry", "Ask the last request again").px(8.0).h(24.0).child(text("Try again").font(ty::LABEL).color(c.ink_muted)).on_press(retry)))
         .children((bar.running.is_none() && !turns.is_empty()).then(|| soft(c, "agent-new", "Start a new conversation").px(8.0).h(24.0).child(text("New conversation").font(ty::LABEL).color(c.ink_muted)).on_press(new_conversation)));

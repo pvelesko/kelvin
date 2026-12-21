@@ -94,7 +94,12 @@ pub(super) fn provider(s: &State, width: f32) -> El {
     }
     let lead = |glyph: &'static rune::Icon| icon(glyph, 14.0).color(c.ink_muted);
     menu = menu.child(rule(c));
-    menu = menu.child(item(c, "agent-menu-history", lead(&super::glyph::HISTORY), "History", None, false).on_press(|s: &mut State| toggle_menu(s, Menu::History)));
+    if super::chat::shown(s) {
+        menu = menu.child(item(c, "agent-menu-float", lead(&super::glyph::CHAT), "Quick bar", None, false).on_press(|s: &mut State| super::chat::set(s, false)));
+    } else {
+        menu = menu.child(item(c, "agent-menu-chat", lead(&super::glyph::CHAT), "Chat sidebar", None, false).on_press(|s: &mut State| super::chat::set(s, true)));
+        menu = menu.child(item(c, "agent-menu-history", lead(&super::glyph::HISTORY), "History", None, false).on_press(|s: &mut State| toggle_menu(s, Menu::History)));
+    }
     if !running && !bar.conversation.turns.is_empty() {
         menu = menu.child(item(c, "agent-menu-new", lead(&icons::PLUS), "New conversation", None, false).on_press(|s: &mut State| {
             new_conversation(s);

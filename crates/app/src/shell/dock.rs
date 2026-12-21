@@ -6,6 +6,7 @@ use std::path::Path;
 use rune::{Cursor, Drag, El, Key, Phase, Tx, col, el, icon, row, spacer, text};
 use serde_json::{Value, json};
 
+use super::agentbar::chat;
 use super::chrome::{Cut, disclosure, icon_button};
 use super::frame::{BAR_H, Frame};
 use super::keymap::Action;
@@ -294,7 +295,7 @@ fn min_canvas_w(s: &State) -> f32 {
 }
 
 pub fn resolved(s: &State, window: [f32; 2], rail: f32) -> Resolved {
-    resolve(layout_of(s), window, rail, want_of(s), content_of(s, s.ui.view), !s.ui.panels, min_canvas_w(s))
+    chat::reserve(s, window[0], resolve(layout_of(s), window, rail, want_of(s), content_of(s, s.ui.view), !s.ui.panels, min_canvas_w(s)))
 }
 
 pub(crate) fn free_with_checks(s: &State, window: [f32; 2], checks: bool) -> [f32; 2] {
@@ -312,11 +313,11 @@ pub(crate) fn free_with_checks(s: &State, window: [f32; 2], checks: bool) -> [f3
 pub(super) fn board_resolved(s: &State, window: [f32; 2], rail: f32) -> Resolved {
     let layout = &s.ui.docks[kind_of(View::Board)];
     let right = layout.checks || s.native.panel.is_some() || s.native.assembly.is_some();
-    resolve(layout, window, rail, (None, None), [true, right, true], !s.ui.panels, MIN_CANVAS_W)
+    chat::reserve(s, window[0], resolve(layout, window, rail, (None, None), [true, right, true], !s.ui.panels, MIN_CANVAS_W))
 }
 
 pub(crate) fn checks_open(s: &State) -> bool {
-    s.ui.panels && layout_of(s).checks
+    !chat::shown(s) && s.ui.panels && layout_of(s).checks
 }
 
 pub(super) fn open_checks(s: &mut State, _via: Via) {
@@ -327,6 +328,7 @@ pub(super) fn open_checks(s: &mut State, _via: Via) {
 
 pub(super) fn toggle_checks(s: &mut State) -> bool {
     let open = !checks_open(s);
+    if chat::shown(s) { chat::set(s, false); }
     if open && !matches!(s.ui.view, View::Board | View::Schematic) {
         if split::shows(s, View::Board) {
             split::focus(s, View::Board);
@@ -552,6 +554,11 @@ pub fn save(s: &State) {
 
 fn set_width(s: &mut State, side: Side, value: f32, max_bottom: f32) {
     let previous = Frame::of(s, s.ui.window_size);
+    if side == Side::Right && chat::shown(s) {
+        chat::resize(s, value);
+        viewport::preserve(s, previous);
+        return;
+    }
     let layout = layout_mut(s);
     match side {
         Side::Left => layout.sidebar_w = value.clamp(SIDEBAR_MIN, SIDEBAR_MAX),
@@ -569,6 +576,7 @@ pub fn splitter(s: &State, side: Side, frame: &Frame) -> El {
     let bottom_max = bottom_limit(s.ui.window_size[1], rail_of(s));
     let (current, reset, label) = match side {
         Side::Left => (frame.sidebar, defaults.sidebar_w, "Resize sidebar"),
+        Side::Right if chat::shown(s) => (frame.inspector, chat::DEFAULT_WIDTH, "Resize chat"),
         Side::Right if checks_open(s) => (frame.inspector, CHECKS_DEFAULT, "Resize Checks"),
         Side::Right => (frame.inspector, defaults.inspector_w, "Resize inspector"),
         Side::Bottom => (frame.dock, defaults.bottom_h, "Resize bottom panel"),
@@ -772,6 +780,7 @@ pub fn right(s: &State, frame: &Frame) -> Option<El> {
     }
     let c = &s.theme.c;
     let content_h = frame.free()[3] + frame.dock + frame.rail;
+    if chat::shown(s) { return Some(chat::panel(s, frame.inspector, content_h)); }
     let body: El = match s.ui.view {
         _ if checks_open(s) => checks::right_panel(s, frame.inspector, content_h),
         View::Gerber => gerbview::right(s, content_h),

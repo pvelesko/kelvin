@@ -97,7 +97,7 @@ pub(super) fn mode_name(mode: AgentMode) -> &'static str {
     }
 }
 
-fn mode_button(s: &State, compact: bool) -> El {
+pub(super) fn mode_button(s: &State, compact: bool) -> El {
     let c = &s.theme.c;
     let level = s.agent_bar.level;
     let read_only = level == Level::Read;
@@ -111,7 +111,7 @@ fn mode_button(s: &State, compact: bool) -> El {
         .on_press(|s: &mut State| toggle_menu(s, Menu::Mode))
 }
 
-fn send_button(s: &State) -> El {
+pub(super) fn send_button(s: &State) -> El {
     let c = &s.theme.c;
     let ready = !s.agent_bar.edit.text.trim().is_empty();
     let button = row().key("agent-send").size(SEG_H, SEG_H).items_center().justify_center().radius(radius::FULL).fill(if ready { c.ink } else { c.well }).role("button").label("Send").child(icon(&glyph::SEND, 16.0).color(if ready { c.panel } else { c.ink_muted }));
@@ -173,7 +173,7 @@ pub(super) fn trigger_key(menu: Menu) -> &'static str {
     }
 }
 
-fn input(s: &State) -> El {
+pub(super) fn input(s: &State) -> El {
     let c = &s.theme.c;
     let bar = &s.agent_bar;
     let name = bar.agent().map_or("the agent", |agent| agent.name.as_str());
@@ -215,7 +215,7 @@ fn ask_row(s: &State, compact: bool) -> El {
             .child(icon(&icons::CHEVRON_DOWN, 12.0).color(c.ink_muted))
             .on_press(|s: &mut State| toggle_menu(s, Menu::Model))
     });
-    row().gap(4.0).items_end().child(mark_button(s)).children(model).child(divider(c).mb(crate::theme::step::S1H)).child(input(s)).child(mode_button(s, compact)).child(send_button(s))
+    row().gap(4.0).items_end().child(mark_button(s)).children(model).child(divider(c).mb(crate::theme::step::S1H)).child(input(s)).children((!compact).then(|| super::chat::open_button(s))).child(mode_button(s, compact)).child(send_button(s))
 }
 
 fn step_words(s: &State) -> String {
@@ -241,8 +241,8 @@ fn working_row(s: &State, compact: bool) -> El {
         .child(divider(c))
         .child(el().w(14.0).h(SEG_H).items_center().justify_center().child(presence_dot(c, true)))
         .child(Cut::Tail.text(words.clone()).key("agent-step").font(ty::BODY).color(c.ink).max_lines(1).grow(1.0).min_w(0.0).help(words).role("status"))
-        .children((!compact).then(|| text(elapsed((s.ui.now - started).max(0.0) as u32)).font(ty::FIGURE).color(c.ink_muted).pr(4.0)))
-        .child(history_button(s))
+        .children((!compact || super::chat::shown(s)).then(|| text(elapsed((s.ui.now - started).max(0.0) as u32)).font(ty::FIGURE).color(c.ink_muted).pr(4.0)))
+        .children((!super::chat::shown(s)).then(|| history_button(s)))
         .child(action_button(s, "agent-stop", "Stop", Action::StopAgent, false, compact))
 }
 

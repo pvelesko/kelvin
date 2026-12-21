@@ -940,3 +940,62 @@ fn model_picker_uses_only_visible_models_and_their_supported_efforts() {
     assert_eq!(catalog.names(Like::Codex), [("example", "Example")]);
     assert_eq!(catalog.efforts(Like::Codex, "example"), [("high", "High")]);
 }
+
+#[test]
+fn docked_chat_scrolls_the_full_thread_and_keeps_one_draft() {
+    fn press(rt: &mut rune::Runtime<State>, key: &str) {
+        let [x, y, w, h] = rect_of(rt, key);
+        rt.button_down(x + w/2.0, y + h/2.0, rune::PointerButton::Primary);
+        rt.button_up(x + w/2.0, y + h/2.0, rune::PointerButton::Primary);
+        frames(rt, 20);
+    }
+    let mut rt = runtime(1300.0, 800.0);
+    rt.update(|s: &mut State, _| {
+        let path = crate::test_ref::demo_for("docked-chat", "pic_programmer/pic_programmer.kicad_pro");
+        s.install(open::open(Path::new(path), s.look(), None).unwrap());
+        s.manager.shown = false;
+        scenes::history(s);
+        let mut sample = s.agent_bar.conversation.turns[0].clone();
+        sample.reply = format!("{}\n\n| Part | Value |\n|---|---|\n| U1 | **Chip** |\n\n```rust\nlet a = 1;\n```\n\nEnd of reply", "A paragraph.\n\n".repeat(12));
+        sample.steps = vec!["check".into(); 12];
+        s.agent_bar.conversation.turns = vec![sample; 6];
+    });
+    frames(&mut rt, 30);
+    let draft = rt.state.agent_bar.edit.text.clone();
+    press(&mut rt, "history-chat-open");
+    assert!(on_screen(&rt, "agent-chat"));
+    assert!(!on_screen(&rt, "agent-bar-row"));
+    assert_eq!(rt.elements().iter().filter(|e| !e.exiting && e.key.as_deref() == Some("agent-input")).count(), 1);
+    let input = rect_of(&rt, "agent-input");
+    let [x,y,w,h] = rect_of(&rt, "chat-thread");
+    let top = rect_of(&rt, "chat-turn-0")[1];
+    assert!(top < y);
+    rt.wheel_event(rune::WheelEvent::new(0.0, 15000.0).at(x+w/2.0, y+h/2.0));
+    frames(&mut rt, 60);
+    assert!(rect_of(&rt, "chat-turn-0")[1] >= y-1.0, "can reach the oldest request");
+    assert_eq!(input, rect_of(&rt, "agent-input"));
+    press(&mut rt, "chat-steps-0");
+    assert!(on_screen(&rt, "chat-step-0-11"));
+    press(&mut rt, "chat-steps-0");
+    assert!(!on_screen(&rt, "chat-step-0-11"));
+    press(&mut rt, "chat-latest");
+    assert!(rect_of(&rt, "chat-turn-0")[1] < y);
+    assert!(rt.elements().iter().any(|e| e.text.as_deref()==Some("End of reply") && e.visible[3]>0.0));
+    press(&mut rt, "chat-float");
+    assert!(on_screen(&rt, "agent-bar-row"));
+    assert_eq!(rt.state.agent_bar.edit.text, draft);
+    assert_eq!(rt.state.agent_bar.conversation.turns.len(), 6);
+}
+
+#[test]
+fn chat_and_checks_share_the_right_dock_without_overwriting_its_width() {
+    let (mut s, _dir) = with_bar("chat-checks");
+    let original = super::super::dock::layout_of(&s).checks_w;
+    chat::set(&mut s, true);
+    chat::resize(&mut s, 615.0);
+    assert_eq!(super::super::frame::Frame::of(&s, [1500.0, 900.0]).inspector, 615.0);
+    assert_eq!(super::super::frame::Frame::of(&s, [800.0, 600.0]).inspector, 320.0);
+    super::super::dock::open_checks(&mut s, super::super::dock::Via::Pointer);
+    assert!(!chat::shown(&s));
+    assert_eq!(super::super::dock::layout_of(&s).checks_w, original);
+}
