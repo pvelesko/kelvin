@@ -10,7 +10,6 @@ use super::view::soft;
 use super::{new_conversation, retry};
 use crate::theme::{Colors, radius, size, space, text as ty};
 
-const SHOWN_TURNS: usize = 3;
 const REPLY_LINES: usize = 8;
 const SHOWN_STEPS: usize = 6;
 const SPEAKER: f32 = 52.0;
@@ -44,6 +43,7 @@ fn turn_view(s: &State, k: usize, turn: &Turn, last: bool) -> El {
         .child(row().gap(8.0).items_start().child(text("You").font(ty::LABEL_STRONG).color(c.ink_muted).w(SPEAKER).min_w(SPEAKER).pt(crate::theme::step::HALF)).child(text(turn.prompt.clone()).font(ty::BODY_MEDIUM).color(c.ink).wrap().max_lines(4).shrink()))
         .children((!turn.steps.is_empty()).then(|| steps.pl(INDENT)))
         .children(answer.map(|answer| row().gap(8.0).items_start().child(Cut::Middle.text(turn.agent.clone()).font(ty::LABEL_STRONG).color(c.ink_muted).max_lines(1).w(SPEAKER).min_w(SPEAKER).pt(crate::theme::step::HALF)).child(answer.shrink())))
+        .children(turn.timing.as_ref().map(|stats| text(stats.label()).key(format!("agent-timing-{k}")).help("Other includes startup, waiting and time the agent did not classify. Overlapping calls count once.").font(ty::LABEL).color(c.ink_muted).pl(INDENT).wrap()))
         .children(super::save::view(s, k, turn).map(|save| save.pl(INDENT)))
 }
 
@@ -51,12 +51,11 @@ pub(super) fn history(s: &State, width: f32, room: f32) -> El {
     let c = &s.theme.c;
     let bar = &s.agent_bar;
     let turns = &bar.conversation.turns;
-    let earlier = turns.len().saturating_sub(SHOWN_TURNS);
     let failed_last = turns.last().is_some_and(|turn| matches!(turn.outcome, Outcome::Failed(_) | Outcome::Stopped));
     let header = row()
         .gap(8.0)
         .items_center()
-        .child(text(if earlier > 0 { format!("{earlier} earlier requests") } else { "This project".to_owned() }).font(ty::LABEL).color(c.ink_muted))
+        .child(text("This project").font(ty::LABEL).color(c.ink_muted))
         .child(spacer())
         .children((failed_last && bar.running.is_none()).then(|| soft(c, "agent-retry", "Ask the last request again").px(8.0).h(24.0).child(text("Try again").font(ty::LABEL).color(c.ink_muted)).on_press(retry)))
         .children((bar.running.is_none() && !turns.is_empty()).then(|| soft(c, "agent-new", "Start a new conversation").px(8.0).h(24.0).child(text("New conversation").font(ty::LABEL).color(c.ink_muted)).on_press(new_conversation)));
@@ -73,7 +72,7 @@ pub(super) fn history(s: &State, width: f32, room: f32) -> El {
             .focusable(true)
             .role("region")
             .label("Conversation")
-            .children(turns.iter().enumerate().skip(earlier).map(|(k, turn)| turn_view(s, k, turn, k + 1 == turns.len())))
+            .children(turns.iter().enumerate().map(|(k, turn)| turn_view(s, k, turn, k + 1 == turns.len())))
     };
     card(c, "agent-history-card", width.min(HISTORY_W))
         .w(width.min(HISTORY_W))
