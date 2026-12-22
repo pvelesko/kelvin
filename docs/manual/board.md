@@ -12,11 +12,17 @@ A project that has a schematic and no `.kicad_pcb` opens on its schematic. Choos
 
 ## Multiple layouts for one schematic
 
-In **Board**, save the project and choose **File > PCB Layouts > Duplicate Layout…**. Enter a new board name in the same folder. Kelvin opens the duplicate and marks the active layout in **File > PCB Layouts**. Choose another name there to switch back.
+Save your board, then open **Layout** next to **Board**, **Schematic** and **3D**. The checkmark identifies the active layout. In the board editor the same commands appear under **File > PCB Layouts**.
 
-For example, keep `controller.kicad_pcb` for production and create `controller-debug.kicad_pcb` for a larger prototype. Both project files point to `controller.kicad_sch`. Each layout starts with a copy of the active board, project settings and any custom rules. Use **Board Setup** to change the stack-up for the prototype. Remove or reroute tracks and vias that use layers you plan to remove.
+- **New Blank Layout…** starts an empty board. Enter a layout name, choose **Create**, then use **Update PCB from Schematic** (`F8`) to bring in footprints. Draw the new outline and route the board.
+- **Duplicate Layout…** copies the current board with its outline, footprints, tracks and vias. Enter a name and choose **Duplicate**.
+- **Rename Layout…** changes the active board's filename and associated layout files. The shared schematic keeps its original name.
+- **Delete Layout…** asks before moving files into `.kelvin-deleted-layouts` in the project folder. Kelvin keeps the last board and preserves the original project file for the schematic.
+- **Manage Layouts…** shows all boards sharing the schematic. Select a row to open, rename or delete that layout.
 
-Schematic edits affect every layout. Save them before switching. Run **Update PCB from Schematic** (`F8`) and DRC separately in each layout. Keep the original project and sheets alongside the new files, and use a separate output directory for each layout.
+Enter names without a folder or extension. Each board gets its own project settings and copy of any custom design rules in the same folder. For example, use a two-layer **Debug** layout and a six-layer **Production** layout. Change the copper layer count in **Board Setup > Physical Stackup**. Check tracks and vias before removing layers.
+
+Schematic edits affect every layout. Save them before switching. Run **Update PCB from Schematic** and DRC separately in each layout. Keep the original project and sheets alongside the new files, and use a separate output directory for each layout.
 
 ## Board setup
 

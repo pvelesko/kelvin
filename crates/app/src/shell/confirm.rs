@@ -165,6 +165,16 @@ impl Dialog {
         Dialog { icon: kind, ..Dialog::new(caption, message, then) }
     }
 
+    pub(super) fn name_field(mut self, label: &str, value: &str) -> Dialog {
+        self.entry = Some(Entry { label: label.to_owned(), edit: TextEdit::new(value), wide: false });
+        self
+    }
+
+    pub(super) fn choices(mut self, headers: &[&str], items: Vec<Vec<String>>, cursor: usize) -> Dialog {
+        self.list = Some(List { headers: headers.iter().map(|h| h.to_string()).collect(), items, filter: TextEdit::new(""), cursor: Some(cursor), sort: false, marks: None, filter_shown: false });
+        self
+    }
+
     pub fn html(mut self, html: &str) -> Dialog {
         let blocks = confirm_html::parse(html);
         self.message = confirm_html::plain(&blocks);
@@ -278,7 +288,7 @@ pub(crate) fn answer(s: &mut State, reply: Reply) {
         s.confirm.do_not_show_again.insert(key.clone(), reply);
     }
     let choice = match &dialog.list {
-        Some(list) => list.cursor.filter(|_| reply == Reply::Ok),
+        Some(list) => list.cursor.filter(|_| reply != Reply::Cancel),
         None => (!dialog.options.is_empty() && reply == Reply::Ok).then_some(dialog.selected),
     };
     let marked = match &dialog.list {

@@ -2,20 +2,39 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use rune::{FileDialogOptions, Tx};
+use super::confirm::{self, Dialog, Reply};
+use super::palette::menu::{Menu, Pick, Row};
+
+mod changes;
+mod menu;
+use menu::name;
+pub(super) use menu::{ANCHOR, begin, manage, rows, toggle};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Action {
+    Blank,
+    Duplicate,
+    Rename,
+    Delete,
+}
+
 use serde_json::{Value, json};
 
 use super::{State, View, feedback::Kind, workspace};
 
-fn source(s: &State) -> Option<(&Path, &Path)> {
+fn linked(s: &State) -> Option<(&Path, &Path)> {
     let engine = s.engine.as_ref()?;
     let project = engine.project.as_ref()?;
     let design = engine.design();
     let sheets = design.schematic.as_ref()?;
     let root = &sheets.screens[sheets.top_levels.first()?.screen].file;
-    let board = &design.board.as_ref()?.0;
-    (root.is_file() && board.is_file() && board == &project.path.with_extension("kicad_pcb")
-        && project.root_schematics.first()? == root).then_some((&project.path, root))
+    (root.is_file() && project.root_schematics.first()? == root).then_some((&project.path, root))
+}
+
+fn source(s: &State) -> Option<(&Path, &Path)> {
+    let (project, root) = linked(s)?;
+    let board = &s.engine.as_ref()?.design().board.as_ref()?.0;
+    (board.is_file() && board == &project.with_extension("kicad_pcb")).then_some((project, root))
 }
 
 fn matches_root(file: &Path, root: &Path) -> bool {
@@ -29,8 +48,8 @@ fn matches_root(file: &Path, root: &Path) -> bool {
 }
 
 pub(super) fn siblings(s: &State) -> Vec<PathBuf> {
-    let Some((project, root)) = source(s) else { return Vec::new() };
-    let mut files = vec![project.to_owned()];
+    let Some((project, root)) = linked(s) else { return Vec::new() };
+    let mut files: Vec<_> = source(s).map(|_| project.to_owned()).into_iter().collect();
     if let Some(entries) = project.parent().and_then(|dir| fs::read_dir(dir).ok()) {
         for entry in entries.flatten() {
             let path = entry.path();
@@ -44,7 +63,12 @@ pub(super) fn siblings(s: &State) -> Vec<PathBuf> {
     files
 }
 
+#[cfg(test)]
 fn duplicate(project: &Path, root: &Path, target: &Path) -> io::Result<PathBuf> {
+    create(project, root, target, Action::Duplicate)
+}
+
+fn create(project: &Path, root: &Path, target: &Path, action: Action) -> io::Result<PathBuf> {
     let invalid = |message| io::Error::new(io::ErrorKind::InvalidInput, message);
     if target.parent() != project.parent() || !matches_root(project, root) {
         return Err(invalid("Choose a new layout name in the current project folder and check the schematic link."));
@@ -85,7 +109,21 @@ fn duplicate(project: &Path, root: &Path, target: &Path) -> io::Result<PathBuf> 
         file.sync_all()
     };
     let result = (|| {
-        write(&board, &fs::read(project.with_extension("kicad_pcb"))?)?;
+        let bytes = if action == Action::Blank {
+            kelvin_engine::project::create::stub_board().into_bytes()
+        } else {
+            fs::read(project.with_extension("kicad_pcb"))?
+        };
+        write(&board, &bytes)?;
+        let local = project.with_extension("kicad_prl");
+        if action == Action::Rename && local.try_exists()? {
+            let mut view: Value = serde_json::from_slice(&fs::read(local)?)?;
+            let next = board.with_extension("kicad_prl");
+            if let Some(name) = view.pointer_mut("/meta/filename") {
+                *name = json!(next.file_name().unwrap_or_default().to_string_lossy());
+            }
+            write(&next, &serde_json::to_vec_pretty(&view)?)?;
+        }
         let rules = project.with_extension("kicad_dru");
         if rules.try_exists()? {
             write(&board.with_extension("kicad_dru"), &fs::read(rules)?)?;
@@ -102,9 +140,9 @@ fn duplicate(project: &Path, root: &Path, target: &Path) -> io::Result<PathBuf> 
 }
 
 pub(super) fn switch(s: &mut State, path: PathBuf) {
-    let Some((current, root)) = source(s) else { return };
+    let Some((current, root)) = linked(s) else { return };
     if current == path { return; }
-    if !matches_root(&path, root) || s.agent_bar.running.is_some() {
+    if path.parent() != current.parent() || !matches_root(&path, root) || s.agent_bar.running.is_some() || s.agents.pending.is_some() {
         return s.say(Kind::Refusal { near: None }, "PCB Layouts", "Check the layout files and finish any running agent request first.");
     }
     if let Some(tab) = workspace::tab_of(s, &path) {
@@ -114,34 +152,6 @@ pub(super) fn switch(s: &mut State, path: PathBuf) {
     s.before_leaving_the_project(move |s| {
         s.keep_view = Some(View::Board);
         crate::project_manager::open_in_place(s, path, false);
-    });
-}
-
-pub(super) fn choose(s: &mut State, tx: &mut Tx) {
-    s.finish_saving();
-    if s.unsaved_work() || s.agent_bar.running.is_some() {
-        return s.say(Kind::Refusal { near: None }, "Duplicate Layout", "Finish any running agent request and save your changes first.");
-    }
-    let Some((file, sheet)) = source(s) else { return };
-    let (project, root) = (file.to_owned(), sheet.to_owned());
-    let options = FileDialogOptions {
-        title: "Duplicate PCB Layout in This Project Folder".into(),
-        directory: project.parent().map(Path::to_owned),
-        file_name: Some(format!("{}-debug.kicad_pcb", root.file_stem().unwrap_or_default().to_string_lossy())),
-        ..FileDialogOptions::default()
-    }.filter("KiCad board files", &["kicad_pcb"]);
-    tx.save_file(options, move |s: &mut State, result: rune::FileDialogResult, _: &mut Tx| {
-        let Ok(Some(path)) = result else { return };
-        if source(s) != Some((&project, &root)) || s.unsaved_work() || s.agent_bar.running.is_some() {
-            return s.say(Kind::Refusal { near: None }, "Duplicate Layout", "The project changed. Save it and try again.");
-        }
-        match duplicate(&project, &root, &path) {
-            Ok(file) => {
-                s.pcb_layouts = siblings(s);
-                switch(s, file);
-            }
-            Err(error) => s.show_save_failed(&error.to_string()),
-        }
     });
 }
 

@@ -996,18 +996,8 @@ fn menu_rows(s: &State, items: &'static [Item]) -> Vec<Row> {
                 rows.push(Row::Submenu { title: "Set Language", rows: languages });
             }
             Layouts => {
-                if let Some(project) = s.engine.as_ref().and_then(|e| e.project.as_ref()).filter(|_| !s.pcb_layouts.is_empty()) {
-                    let mut layouts = vec![Row::Item {
-                        label: "Duplicate Layout…".into(), keys: Vec::new(), disabled: None, pick: Pick::DuplicateLayout, checked: None,
-                    }, Row::Separator];
-                    for file in &s.pcb_layouts {
-                        let current = file == &project.path;
-                        layouts.push(Row::Item {
-                            label: file.file_stem().unwrap_or_default().to_string_lossy().into_owned(),
-                            keys: Vec::new(), disabled: None, pick: Pick::OpenLayout(file.clone()), checked: Some(current),
-                        });
-                    }
-                    rows.push(Row::Submenu { title: "PCB Layouts", rows: layouts });
+                if !s.pcb_layouts.is_empty() {
+                    rows.push(Row::Submenu { title: "PCB Layouts", rows: super::super::layouts::rows(s) });
                 }
             }
             Plugins => {

@@ -368,6 +368,10 @@ fn below_root_sheet(s: &State) -> bool {
 pub enum Pick {
     Run(Target),
     DuplicateLayout,
+    BlankLayout,
+    RenameLayout,
+    DeleteLayout,
+    ManageLayouts,
     OpenLayout(std::path::PathBuf),
     Grid(usize),
     Tree(crate::project_manager::files::TreePick),
@@ -960,7 +964,11 @@ pub(crate) fn pick(s: &mut State, choice: &Pick, tx: &mut rune::Tx) {
     if s.tour.is_some() && !super::super::tour::search::allows_pick(choice) && s.tour_closed() { return; }
     s.symbol_editor.actions_open = false;
     match choice {
-        Pick::DuplicateLayout => super::super::layouts::choose(s, tx),
+        Pick::DuplicateLayout => super::super::layouts::begin(s, super::super::layouts::Action::Duplicate),
+        Pick::BlankLayout => super::super::layouts::begin(s, super::super::layouts::Action::Blank),
+        Pick::RenameLayout => super::super::layouts::begin(s, super::super::layouts::Action::Rename),
+        Pick::DeleteLayout => super::super::layouts::begin(s, super::super::layouts::Action::Delete),
+        Pick::ManageLayouts => super::super::layouts::manage(s),
         Pick::OpenLayout(path) => super::super::layouts::switch(s, path.clone()),
         Pick::Run(Target::Command(a)) => super::super::dock::run_by_key(s, tx.by_keys(), *a),
         Pick::Run(Target::Engine("lib_item.duplicate")) => s.symbol_duplicate(),
