@@ -187,6 +187,7 @@ mod chooser_online;
 mod chooser_online_tests;
 mod append_board;
 mod board_save;
+mod layouts;
 mod project_less_save;
 #[cfg(test)]
 mod project_less_save_tests;
@@ -620,6 +621,7 @@ pub struct State {
     Tab append_board_requested: bool,
     Tab pub(crate) migrate_3d_file_requested: bool,
     Tab datasheet_choice: Option<std::path::PathBuf>,
+    Tab pcb_layouts: Vec<PathBuf>,
     Tab save_board_requested: Option<bool>,
     Tab keep_view: Option<View>,
     Tab pub first_frame: bool,
@@ -936,6 +938,7 @@ impl State {
             append_board_requested: false,
             migrate_3d_file_requested: false,
             datasheet_choice: None,
+            pcb_layouts: Vec::new(),
             save_board_requested: None,
             background_jobs: Default::default(),
             background_list: false,
@@ -1101,6 +1104,7 @@ impl State {
         opened.engine.set_global_field_templates(&self.ui.eeschema.drawing_field_names);
         opened.engine.set_ratsnest_later(true);
         self.engine = Some(opened.engine);
+        self.pcb_layouts = layouts::siblings(self);
         self.autosave.opened(opened.as_opened);
         self.engine_nonce = std::hash::BuildHasher::hash_one(&std::collections::hash_map::RandomState::new(), std::time::SystemTime::now());
         self.viewer3d = Box::default();

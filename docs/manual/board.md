@@ -10,6 +10,14 @@ Run **Update PCB from Schematic...** (`F8`) whenever you change the schematic. N
 
 A project that has a schematic and no `.kicad_pcb` opens on its schematic. Choose **Board** and Kelvin shows an empty board named after the project, with a note that it has no footprints yet. Nothing is written to disk until you save the board. Run **Update PCB from Schematic...** to bring the parts in.
 
+## Multiple layouts for one schematic
+
+In **Board**, save the project and choose **File > PCB Layouts > Duplicate Layout…**. Enter a new board name in the same folder. Kelvin opens the duplicate and marks the active layout in **File > PCB Layouts**. Choose another name there to switch back.
+
+For example, keep `controller.kicad_pcb` for production and create `controller-debug.kicad_pcb` for a larger prototype. Both project files point to `controller.kicad_sch`. Each layout starts with a copy of the active board, project settings and any custom rules. Use **Board Setup** to change the stack-up for the prototype. Remove or reroute tracks and vias that use layers you plan to remove.
+
+Schematic edits affect every layout. Save them before switching. Run **Update PCB from Schematic** (`F8`) and DRC separately in each layout. Keep the original project and sheets alongside the new files, and use a separate output directory for each layout.
+
 ## Board setup
 
 Open **File > Board Setup...** to configure the board stack-up, net classes, design rule constraints, pre-defined track and via sizes, and the severity of each DRC rule. Kelvin saves this setup in the project files so KiCad 10 reads it directly. For board-house stack-ups and the track widths that hit a target impedance, see `kelvin pcb stackup` in [Command line](command-line.md).

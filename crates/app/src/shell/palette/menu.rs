@@ -367,6 +367,8 @@ fn below_root_sheet(s: &State) -> bool {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Pick {
     Run(Target),
+    DuplicateLayout,
+    OpenLayout(std::path::PathBuf),
     Grid(usize),
     Tree(crate::project_manager::files::TreePick),
     Simulator(crate::simulator::menu::SimPick),
@@ -958,6 +960,8 @@ pub(crate) fn pick(s: &mut State, choice: &Pick, tx: &mut rune::Tx) {
     if s.tour.is_some() && !super::super::tour::search::allows_pick(choice) && s.tour_closed() { return; }
     s.symbol_editor.actions_open = false;
     match choice {
+        Pick::DuplicateLayout => super::super::layouts::choose(s, tx),
+        Pick::OpenLayout(path) => super::super::layouts::switch(s, path.clone()),
         Pick::Run(Target::Command(a)) => super::super::dock::run_by_key(s, tx.by_keys(), *a),
         Pick::Run(Target::Engine("lib_item.duplicate")) => s.symbol_duplicate(),
         Pick::Run(Target::Engine("symbol.swap_unit_labels")) if s.ui.view == View::Schematic => {
